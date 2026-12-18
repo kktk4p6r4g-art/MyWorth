@@ -165,6 +165,15 @@ main{padding:18px 0 120px}
 .sheet{overscroll-behavior:contain}
 .stick{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom));z-index:3;background:var(--card);margin:6px -20px calc(-20px - env(safe-area-inset-bottom));padding:12px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -10px 18px -12px rgba(0,0,0,.25)}
 .sheet.drag{transition:none!important}
+.pay{margin:0 0 20px}
+.psum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:6px 0 10px}
+.psum div{background:var(--chip);border-radius:12px;padding:10px 12px}
+.psum span{display:block;font-size:12px;color:var(--mute)}.psum b{font-size:16px}
+.pper{list-style:none;margin:0 0 8px;padding:0}
+.pper li{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
+.pay details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--c2);padding:10px 0;min-height:44px;list-style:none}
+.pay details summary::-webkit-details-marker{display:none}
+.phint{color:var(--mute);font-size:14px;margin:4px 0 20px}
 </style>
 
 <div class="scrim" id="editScrim">
@@ -219,8 +228,8 @@ h4{margin:0 0 8px;font-size:15px}
 .link{border:0;background:none;color:var(--c2);font-weight:600;font-size:14px;min-height:44px;padding:0 4px}
 .hadd{background:var(--chip);border-radius:14px;padding:14px;margin:6px 0 12px}
 .hadd .f input{background:var(--card)}
-.hist li{align-items:center}.hist .x{border:0;background:none;color:var(--mute);min-width:44px;min-height:44px;font-size:13px;flex:none;margin-right:-10px}
-.hist .x.arm{color:var(--debt);font-weight:700}
+.hist li{align-items:center}.hist .x,.pper .x{border:0;background:none;color:var(--mute);min-width:44px;min-height:44px;font-size:13px;flex:none;margin-right:-10px}
+.hist .x.arm,.pper .x.arm{color:var(--debt);font-weight:700}
 </style>
 <div class="scrim" id="detailScrim">
  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dName">
@@ -229,6 +238,16 @@ h4{margin:0 0 8px;font-size:15px}
    <p class="big num" id="dAmt"></p><p class="sh num" id="dShort"></p></div>
   <div class="share num" id="dShare"><p><span id="dShareL">총자산 중 비중</span><b id="dShareV"></b></p><div class="meter"><i id="dMeter"></i></div></div>
   <p class="memo" id="dMemo"></p>
+  <div class="hh"><h4>정기 입금 (월급)</h4><button class="link" id="pAddBtn">+ 정기 입금 설정</button></div>
+  <form class="hadd" id="pForm" hidden autocomplete="off">
+   <label class="f"><span>시작한 달</span><input type="month" id="pFrom"></label>
+   <label class="f"><span>매달 입금일</span><input id="pDay" inputmode="numeric" placeholder="예: 10"></label>
+   <label class="f"><span>매달 금액</span><div class="amt"><input id="pAmt" inputmode="numeric" placeholder="0"></div></label>
+   <p class="note">금액이 바뀐 달이 있으면, 바뀐 달부터 하나 더 설정하면 돼요.</p>
+   <p class="err" id="pErr"></p>
+   <div class="acts"><button type="button" class="sec" id="pCancel" style="flex:1">취소</button><button class="primary" style="flex:1">설정 추가</button></div>
+  </form>
+  <div id="dPay"></div>
   <div class="hh"><h4>변경 내역</h4><button class="link" id="hAddBtn">+ 날짜별 기록 추가</button></div>
   <form class="hadd" id="hForm" hidden autocomplete="off">
    <label class="f"><span>날짜</span><input type="date" id="hDate"></label>
@@ -305,7 +324,7 @@ let db=null,col=null,uidPath=null,pendingImport=null;
 /* ---------- storage ---------- */
 function loadLocal(){try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r&&Array.isArray(r.items))return r}catch(e){}return null}
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify({items,isSample}))}catch(e){}}
-function clean(o){const cat=CN[o.cat]?o.cat:'cash';const amt=Math.max(0,Math.round(Number(String(o.amt??'').replace(/[^\d.-]/g,''))||0));const ts=Number(o.ts)||Date.now();let hist=Array.isArray(o.hist)?o.hist.map(h=>({t:Number(h?.t)||ts,amt:Math.max(0,Math.round(Number(h?.amt)||0))})).slice(-60):[];if(!hist.length)hist=[{t:ts,amt}];return{id:String(o.id||uid()).slice(0,40),cat,inst:String(o.inst??'').slice(0,40),name:String(o.name??'').slice(0,60),memo:String(o.memo??'').slice(0,200),amt,ts,hist}}
+function clean(o){const cat=CN[o.cat]?o.cat:'cash';const amt=Math.max(0,Math.round(Number(String(o.amt??'').replace(/[^\d.-]/g,''))||0));const ts=Number(o.ts)||Date.now();let hist=Array.isArray(o.hist)?o.hist.map(h=>({t:Number(h?.t)||ts,amt:Math.max(0,Math.round(Number(h?.amt)||0))})).slice(-60):[];if(!hist.length)hist=[{t:ts,amt}];const pay=(Array.isArray(o.pay)?o.pay:[]).filter(p=>/^\d{4}-\d{2}$/.test(p?.from)).map(p=>({from:p.from,day:Math.min(31,Math.max(1,Math.round(+p.day)||1)),amt:Math.max(0,Math.round(+p.amt)||0)})).sort((a,b)=>a.from<b.from?-1:1).slice(0,24);return{id:String(o.id||uid()).slice(0,40),cat,inst:String(o.inst??'').slice(0,40),name:String(o.name??'').slice(0,60),memo:String(o.memo??'').slice(0,200),amt,ts,hist,pay}}
 async function remotePut(it){if(!col)return;try{await col.doc(it.id).set(it)}catch(e){syncMsg('계정 저장 실패 · 이 기기에는 저장됨')}}
 async function remoteDel(id){if(!col)return;try{await col.doc(id).delete()}catch(e){}}
 function syncMsg(t){$('sync').textContent=t}
@@ -402,8 +421,8 @@ function openDetail(it){
   sp.innerHTML=`<path class="a" d="M0,90 L${pts.join(' L')} L300,90Z"/><path class="l" d="M${pts.join(' L')}"/>`}
  $('dHist').innerHTML=asc.length<2?`<li class="hempty">아직 금액 변화가 없어요. 금액을 바꾸거나 위의 '날짜별 기록 추가'로 예전 금액을 넣으면 여기에 쌓여요.</li>`:h.map((x,i)=>{const prev=h[i+1];const diff=prev?x.amt-prev.amt:null;
   return`<li><span>${esc(ymd(x.t).slice(0,10))}<em>${prev?(diff>=0?'늘어남':'줄어듦'):'처음 기록'}</em></span><span class="r" style="flex:1"><b>${won(x.amt)}</b>${diff!==null?`<i class="${diff>=0?'up':'dn'}">${diff>=0?'+':'-'}${won(Math.abs(diff))}</i>`:''}</span><button class="x" data-hi="${h.length-1-i}" aria-label="이 기록 삭제">삭제</button></li>`}).join('');
- $('dUpd').textContent='마지막 수정 '+ymd(it.ts);
- if(!$('detailScrim').classList.contains('on')){$('hForm').hidden=true;show('detailScrim')}
+ renderPay(it);$('dUpd').textContent='마지막 수정 '+ymd(it.ts);
+ if(!$('detailScrim').classList.contains('on')){$('hForm').hidden=true;$('pForm').hidden=true;show('detailScrim')}
 }
 const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
 function updateHist(it,hist){
@@ -435,6 +454,52 @@ $('dHist').addEventListener('click',e=>{
 });
 $('dEdit').onclick=()=>{const it=items.find(i=>i.id===detailId);hide('detailScrim');openEdit(it)};
 $('dClose').onclick=()=>hide('detailScrim');
+
+/* ---------- recurring income ---------- */
+const ymKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+function payEntries(pay){
+ if(!pay.length)return[];
+ const out=[],now=new Date();let [y,m]=pay[0].from.split('-').map(Number);
+ for(let k=0;k<600;k++){
+  const key=y+'-'+String(m).padStart(2,'0');let p=null;for(const q of pay)if(q.from<=key)p=q;
+  const dim=new Date(y,m,0).getDate(),d=new Date(y,m-1,Math.min(p.day,dim),12);
+  if(d>now)return out.concat([{next:true,t:d.getTime(),amt:p.amt}]);
+  out.push({t:d.getTime(),amt:p.amt});m++;if(m>12){m=1;y++}
+ }
+ return out;
+}
+function renderPay(it){
+ const box=$('dPay');
+ if(!it.pay.length){box.innerHTML='<p class="phint">월급처럼 매달 같은 날 들어오는 돈을 설정하면, 날짜별 입금 내역이 자동으로 쌓여요.</p>';return}
+ const all=payEntries(it.pay),past=all.filter(e=>!e.next),next=all.find(e=>e.next),sum=past.reduce((a,e)=>a+e.amt,0);
+ const d8=t=>ymd(t).slice(0,10);
+ box.innerHTML=`<div class="pay num"><div class="psum"><div><span>지금까지 받은 금액 · ${past.length}번</span><b>${won(sum)}</b></div><div><span>다음 입금${next?' · '+esc(d8(next.t)):''}</span><b>${next?won(next.amt):'-'}</b></div></div>
+ <ul class="pper">${it.pay.map((p,i)=>`<li><span>${esc(p.from.replace('-','.'))}부터 · 매달 ${p.day}일 · <b>${won(p.amt)}</b></span><button class="x" data-pi="${i}" aria-label="이 설정 삭제">삭제</button></li>`).join('')}</ul>
+ <details><summary>입금 내역 ${past.length}건 보기 ▾</summary><ul class="hist">${past.slice().reverse().map(e=>`<li><span>${esc(d8(e.t))}<em>입금</em></span><span class="r"><b class="up">+${won(e.amt)}</b></span></li>`).join('')}</ul></details></div>`;
+}
+function updatePay(it,pay){
+ commitSampleIfNeeded();
+ const n=clean({...it,pay});items[items.findIndex(x=>x.id===it.id)]=n;saveLocal();remotePut(n);render();openDetail(n);
+}
+$('pAddBtn').onclick=()=>{$('pForm').hidden=false;$('pFrom').value=ymKey(new Date());$('pFrom').max=ymKey(new Date());$('pDay').value='';$('pAmt').value='';$('pErr').textContent='';$('pFrom').focus()};
+$('pCancel').onclick=()=>{$('pForm').hidden=true};
+$('pAmt').addEventListener('input',e=>{e.target.value=fmt(e.target.value)});
+$('pDay').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,2)});
+$('pForm').addEventListener('submit',e=>{
+ e.preventDefault();const it=items.find(i=>i.id===detailId);if(!it)return;
+ const from=$('pFrom').value,day=+$('pDay').value,amt=Number($('pAmt').value.replace(/\D/g,''))||0;
+ if(!/^\d{4}-\d{2}$/.test(from)){$('pErr').textContent='시작한 달을 골라 주세요.';return}
+ if(!(day>=1&&day<=31)){$('pErr').textContent='입금일은 1~31 사이 숫자로 적어 주세요.';return}
+ if(!amt){$('pErr').textContent='금액을 입력해 주세요.';return}
+ $('pForm').hidden=true;
+ updatePay(it,it.pay.filter(p=>p.from!==from).concat({from,day,amt}));toast('정기 입금을 설정했어요');
+});
+$('dPay').addEventListener('click',e=>{
+ const b=e.target.closest('[data-pi]');if(!b)return;
+ if(!b.classList.contains('arm')){$('dPay').querySelectorAll('.arm').forEach(x=>{x.classList.remove('arm');x.textContent='삭제'});b.classList.add('arm');b.textContent='확인';return}
+ const it=items.find(i=>i.id===detailId);if(!it)return;
+ updatePay(it,it.pay.filter((_,i)=>i!==+b.dataset.pi));toast('설정을 지웠어요');
+});
 
 /* ---------- swipe down to close ---------- */
 document.querySelectorAll('.scrim').forEach(sc=>{const sh=sc.querySelector('.sheet');let y0=null,dy=0;
