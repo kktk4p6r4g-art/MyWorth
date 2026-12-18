@@ -346,6 +346,7 @@ h4{margin:0 0 8px;font-size:15px}
   </form>
   <div id="dPay"></div>
   </div>
+  <div id="histSec">
   <div class="hh"><h4>변경 내역</h4><button class="link" id="hAddBtn">+ 날짜별 기록 추가</button></div>
   <form class="hadd" id="hForm" hidden autocomplete="off">
    <label class="f"><span>날짜</span><input type="date" id="hDate"></label>
@@ -355,6 +356,7 @@ h4{margin:0 0 8px;font-size:15px}
   </form>
   <svg class="spark" id="dSpark" viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"></svg>
   <ul class="hist num" id="dHist"></ul>
+  </div>
   <p class="upd num" id="dUpd"></p>
   <div class="acts stick"><button class="sec" id="dClose" style="flex:1">닫기</button><button class="primary" id="dEdit" style="flex:1">수정하기</button></div>
  </div>
@@ -395,7 +397,8 @@ const CATS=[
  {k:'dep',n:'예적금·입출금',c:'var(--c1)'},
  {k:'inv',n:'투자·주식',c:'var(--c2)'},
  {k:'cash',n:'현금·기타',c:'var(--c3)'},
- {k:'debt',n:'부채·카드값',c:'var(--coral)'}
+ {k:'debt',n:'부채·카드값',c:'var(--coral)'},
+ {k:'spend',n:'카드 지출',c:'var(--mute)'}
 ];
 const CN=Object.fromEntries(CATS.map(c=>[c.k,c.n]));
 const KEY='asset-app-v1';
@@ -403,6 +406,7 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
 const short=n=>{const s=n<0?'-':'';n=Math.abs(Math.round(n));const e=Math.floor(n/1e8),m=Math.floor(n%1e8/1e4);if(!e&&!m)return s+n.toLocaleString('ko-KR')+'원';return s+(e?e.toLocaleString('ko-KR')+'억 ':'')+(m?m.toLocaleString('ko-KR')+'만':'')+'원'};
+const ymKey0=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 const SAMPLE=[
@@ -435,7 +439,9 @@ function commitSampleIfNeeded(){
 }
 
 /* ---------- render ---------- */
-function totals(){const s={dep:0,inv:0,cash:0,debt:0};items.forEach(i=>s[i.cat]+=i.amt);const a=s.dep+s.inv+s.cash;return{s,a,d:s.debt,n:a-s.debt}}
+const monthSpend=it=>{const mk=ymKey0(new Date());return Math.max(0,it.tx.filter(v=>ymKey0(new Date(v.t))===mk).reduce((a,v)=>a+(v.dir==='in'?v.amt:-v.amt),0))};
+const shownAmt=it=>it.cat==='spend'?monthSpend(it):it.amt;
+function totals(){const s={dep:0,inv:0,cash:0,debt:0,spend:0};items.forEach(i=>s[i.cat]+=shownAmt(i));const a=s.dep+s.inv+s.cash;return{s,a,d:s.debt,n:a-s.debt}}
 function render(){
  const {s,a,d,n}=totals();
  $('net').innerHTML=esc(Math.round(n).toLocaleString('ko-KR'))+'<small>원</small>';
@@ -449,10 +455,10 @@ function render(){
  $('tabs').innerHTML=[{k:'all',n:'전체'},...CATS].map(c=>`<button class="tab" data-f="${c.k}" aria-pressed="${filter===c.k}">${c.n}</button>`).join('');
  const shown=filter==='all'?CATS:CATS.filter(c=>c.k===filter);
  $('list').innerHTML=shown.map(c=>{
-  const rows=items.filter(i=>i.cat===c.k).sort((x,y)=>y.amt-x.amt);
-  const pct=c.k!=='debt'&&a?` · ${(s[c.k]/a*100).toFixed(1)}%`:'';
+  const rows=items.filter(i=>i.cat===c.k).sort((x,y)=>shownAmt(y)-shownAmt(x));
+  const pct=c.k==='spend'?` · ${new Date().getMonth()+1}월 사용`:c.k!=='debt'&&a?` · ${(s[c.k]/a*100).toFixed(1)}%`:'';
   return `<section class="cat ${c.k==='debt'?'debt':''}"><header><h2>${c.n}<em class="num">${rows.length}개${pct}</em></h2><b class="num">${c.k==='debt'&&s[c.k]?'-':''}${won(s[c.k])}</b></header><ul>${
-   rows.length?rows.map(i=>`<li><button class="row" data-id="${esc(i.id)}"><div class="t"><strong>${esc(i.name||'(이름 없음)')}</strong><span>${esc([i.inst,i.memo].filter(Boolean).join(' · '))||'&nbsp;'}</span></div><div class="a num">${c.k==='debt'?'-':''}${won(i.amt)}</div></button></li>`).join(''):`<li class="empty">아직 항목이 없어요</li>`
+   rows.length?rows.map(i=>`<li><button class="row" data-id="${esc(i.id)}"><div class="t"><strong>${esc(i.name||'(이름 없음)')}</strong><span>${esc([i.inst,i.memo].filter(Boolean).join(' · '))||'&nbsp;'}</span></div><div class="a num">${c.k==='debt'?'-':''}${won(shownAmt(i))}</div></button></li>`).join(''):`<li class="empty">아직 항목이 없어요</li>`
   }</ul><button class="addin" data-add="${c.k}">+ ${c.n} 추가</button></section>`}).join('');
 }
 
@@ -501,14 +507,15 @@ let detailId=null;
 const ymd=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
 function openDetail(it){
  if(!it)return;detailId=it.id;
- const {s:sum,a}=totals(),debt=it.cat==='debt';
+ const {s:sum,a}=totals(),debt=it.cat==='debt',spend=it.cat==='spend';
+ $('histSec').hidden=spend;
  $('dHead').classList.toggle('debt',debt);
  $('dCat').textContent=CN[it.cat];
  $('dName').textContent=it.name||it.inst||'(이름 없음)';
  $('dInst').textContent=it.name?it.inst:'';
- $('dAmt').textContent=(debt?'-':'')+won(it.amt);
- $('dShort').textContent=short(it.amt);
- const base=debt?sum.debt:a;
+ $('dAmt').textContent=(debt?'-':'')+won(shownAmt(it));
+ $('dShort').textContent=spend?`${new Date().getMonth()+1}월 사용 금액 · 순자산에는 포함되지 않아요`:short(it.amt);
+ const base=spend?0:debt?sum.debt:a;
  $('dShare').hidden=!base;
  if(base){const p=it.amt/base*100;$('dShareL').textContent=debt?'총부채 중 비중':'총자산 중 비중';$('dShareV').textContent=p.toFixed(1)+'%';$('dMeter').style.width=p+'%';$('dMeter').style.background=debt?'var(--coral)':''}
  $('dMemo').hidden=!it.memo;$('dMemo').textContent=it.memo;
@@ -634,27 +641,27 @@ $('dInv').addEventListener('click',e=>{
 $('reloadBtn').onclick=()=>{saveLocal();try{const u=new URL(location.href);u.searchParams.set('v',Date.now());location.replace(u.toString())}catch(_){location.reload()}};
 
 /* ---------- transactions ---------- */
-const TXL=it=>it.cat==='debt'?{in:'사용',out:'갚음',title:'사용·상환 기록',chips:['카드 사용','할부','이자','상환']}:it.cat==='cash'?{in:'들어옴',out:'나감',title:'현금 사용 기록',chips:['식비','카페','교통','쇼핑','용돈','경조사']}:{in:'입금',out:'출금',title:'입출금 기록',chips:['월급','카드값','이체','공과금','저축','용돈']};
+const TXL=it=>it.cat==='spend'?{in:'사용',out:'취소·환불',title:'카드 사용 내역',chips:['식비','카페','교통','쇼핑','여행','구독']}:it.cat==='debt'?{in:'사용',out:'갚음',title:'사용·상환 기록',chips:['카드 사용','할부','이자','상환']}:it.cat==='cash'?{in:'들어옴',out:'나감',title:'현금 사용 기록',chips:['식비','카페','교통','쇼핑','용돈','경조사']}:{in:'입금',out:'출금',title:'입출금 기록',chips:['월급','카드값','이체','공과금','저축','용돈']};
 const txDelta=(it,v)=>(v.dir==='in'?1:-1)*v.amt;
 let tDir='out';
 function renderTx(it){
- const L=TXL(it);$('txTitle').textContent=L.title;$('tAddBtn').textContent='+ '+(it.cat==='cash'?'사용 기록':'기록')+' 추가';
+ const L=TXL(it);$('txTitle').textContent=L.title;$('tAddBtn').textContent='+ '+(it.cat==='cash'||it.cat==='spend'?'사용 기록':'기록')+' 추가';
  const box=$('dTx');
- if(!it.tx.length){box.innerHTML=`<p class="phint">${it.cat==='cash'?'언제 어디에 얼마를 썼는지 적으면, 지갑 금액이 자동으로 바뀌고 날짜별로 쌓여요.':it.cat==='debt'?'카드를 쓰거나 갚을 때마다 적으면, 남은 금액이 자동으로 바뀌어요.':'돈이 들어오고 나갈 때마다 적으면, 잔액이 자동으로 바뀌고 날짜별로 쌓여요.'}</p>`;return}
+ if(!it.tx.length){box.innerHTML=`<p class="phint">${it.cat==='spend'?'카드를 쓸 때마다 적으면 이번 달 사용 금액이 자동으로 계산돼요. 순자산에는 들어가지 않아요.':it.cat==='cash'?'언제 어디에 얼마를 썼는지 적으면, 지갑 금액이 자동으로 바뀌고 날짜별로 쌓여요.':it.cat==='debt'?'카드를 쓰거나 갚을 때마다 적으면, 남은 금액이 자동으로 바뀌어요.':'돈이 들어오고 나갈 때마다 적으면, 잔액이 자동으로 바뀌고 날짜별로 쌓여요.'}</p>`;return}
  const now=new Date(),mk=ymKey(now),thisM=it.tx.filter(v=>ymKey(new Date(v.t))===mk);
  const sin=thisM.filter(v=>v.dir==='in').reduce((a,v)=>a+v.amt,0),sout=thisM.filter(v=>v.dir==='out').reduce((a,v)=>a+v.amt,0);
- box.innerHTML=`<div class="pay num"><div class="psum"><div><span>이번 달 ${L.in}</span><b class="${it.cat==='debt'?'dn2':'up2'}">+${won(sin)}</b></div><div><span>이번 달 ${L.out}</span><b class="${it.cat==='debt'?'up2':'dn2'}">-${won(sout)}</b></div></div>
- <ul class="hist">${it.tx.map((v,i)=>({v,i})).reverse().slice(0,100).map(({v,i})=>`<li><span>${esc(v.memo||(v.dir==='in'?L.in:L.out))}<em>${esc(ymd(v.t).slice(0,10))} · ${v.dir==='in'?L.in:L.out}</em></span><span class="r" style="flex:1"><b class="${(v.dir==='in')!==(it.cat==='debt')?'up2':'dn2'}">${v.dir==='in'?'+':'-'}${won(v.amt)}</b></span><button class="x" data-ti="${i}" aria-label="이 기록 삭제">삭제</button></li>`).join('')}</ul>
+ box.innerHTML=`<div class="pay num"><div class="psum"><div><span>이번 달 ${L.in}</span><b class="${it.cat==='debt'||it.cat==='spend'?'dn2':'up2'}">+${won(sin)}</b></div><div><span>이번 달 ${L.out}</span><b class="${it.cat==='debt'||it.cat==='spend'?'up2':'dn2'}">-${won(sout)}</b></div></div>
+ <ul class="hist">${it.tx.map((v,i)=>({v,i})).reverse().slice(0,100).map(({v,i})=>`<li><span>${esc(v.memo||(v.dir==='in'?L.in:L.out))}<em>${esc(ymd(v.t).slice(0,10))} · ${v.dir==='in'?L.in:L.out}</em></span><span class="r" style="flex:1"><b class="${(v.dir==='in')!==(it.cat==='debt'||it.cat==='spend')?'up2':'dn2'}">${v.dir==='in'?'+':'-'}${won(v.amt)}</b></span><button class="x" data-ti="${i}" aria-label="이 기록 삭제">삭제</button></li>`).join('')}</ul>
  ${it.tx.length>100?`<p class="txm">최근 100건만 보여요 · 전체 ${it.tx.length}건</p>`:''}</div>`;
 }
-function paintDir(it){const L=TXL(it);$('tDir').innerHTML=[['out',L.out],['in',L.in]].map(([k,n])=>`<button type="button" data-d="${k}" class="${k==='out'&&it.cat!=='debt'||k==='in'&&it.cat==='debt'?'debt':''}" aria-pressed="${tDir===k}">${n}</button>`).join('');$('tChips').innerHTML=L.chips.map(c=>`<button type="button" data-c="${esc(c)}">${esc(c)}</button>`).join('')}
+function paintDir(it){const L=TXL(it);$('tDir').innerHTML=[['out',L.out],['in',L.in]].map(([k,n])=>`<button type="button" data-d="${k}" class="${k==='out'&&!(it.cat==='debt'||it.cat==='spend')||k==='in'&&(it.cat==='debt'||it.cat==='spend')?'debt':''}" aria-pressed="${tDir===k}">${n}</button>`).join('');$('tChips').innerHTML=L.chips.map(c=>`<button type="button" data-c="${esc(c)}">${esc(c)}</button>`).join('')}
 function applyTx(it,tx,delta){
  commitSampleIfNeeded();
- const amt=Math.max(0,it.amt+delta),now=Date.now();let hist=it.hist.slice();
+ const amt=Math.max(0,it.amt+delta),now=Date.now();let hist=it.hist.slice();if(it.cat==='spend'){const n=clean({...it,amt,ts:now,tx});items[items.findIndex(x=>x.id===it.id)]=n;saveLocal();remotePut(n);render();openDetail(n);return}
  const last=hist[hist.length-1];if(last&&ymd(last.t).slice(0,10)===ymd(now).slice(0,10)&&hist.length>1)hist[hist.length-1]={t:now,amt};else if(amt!==it.amt)hist.push({t:now,amt});
  const n=clean({...it,amt,ts:now,hist,tx});items[items.findIndex(x=>x.id===it.id)]=n;saveLocal();remotePut(n);render();openDetail(n);
 }
-$('tAddBtn').onclick=()=>{const it=items.find(i=>i.id===detailId);if(!it)return;tDir=it.cat==='debt'?'in':'out';paintDir(it);$('tForm').hidden=false;$('tDate').value=today();$('tDate').max=today();$('tAmt').value='';$('tMemo').value='';$('tErr').textContent='';$('tNote').textContent='기록하면 '+(it.cat==='debt'?'남은 금액':'잔액')+'이 자동으로 바뀌어요.';$('tAmt').focus()};
+$('tAddBtn').onclick=()=>{const it=items.find(i=>i.id===detailId);if(!it)return;tDir=it.cat==='debt'||it.cat==='spend'?'in':'out';paintDir(it);$('tForm').hidden=false;$('tDate').value=today();$('tDate').max=today();$('tAmt').value='';$('tMemo').value='';$('tErr').textContent='';$('tNote').textContent=it.cat==='spend'?'이번 달 사용 금액에 자동으로 더해져요.':'기록하면 '+(it.cat==='debt'?'남은 금액':'잔액')+'이 자동으로 바뀌어요.';$('tAmt').focus()};
 $('tCancel').onclick=()=>{$('tForm').hidden=true};
 $('tDir').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;tDir=b.dataset.d;const it=items.find(i=>i.id===detailId);if(it)paintDir(it)});
 $('tChips').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)$('tMemo').value=b.dataset.c});
@@ -687,7 +694,7 @@ $('dataBtn').onclick=()=>go('vSet');
 function renderFeed(){
  const ev=[];
  items.forEach(it=>{
-  const nm=it.name||it.inst||'(이름 없음)',debt=it.cat==='debt';
+  const nm=it.name||it.inst||'(이름 없음)',debt=it.cat==='debt'||it.cat==='spend';
   const h=it.hist.slice().sort((a,b)=>a.t-b.t);
   const txd=new Set(it.tx.map(v=>ymd(v.t).slice(0,10)));
   h.forEach((x,i)=>{if(!i&&h.length<2)return;if(i&&txd.has(ymd(x.t).slice(0,10)))return;const d=i?x.amt-h[i-1].amt:null;ev.push({t:x.t,nm,lab:i?'잔액 변경':'처음 기록',amt:x.amt,d,k:d===null?'':(d>=0!==debt?'in':'out'),ic:'잔액'})});
