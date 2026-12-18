@@ -27,6 +27,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .wrap{max-width:1100px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+html,body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+button,.row,.tab,.tbar a,.set li{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+button:active{transform:scale(.97)}.row:active,.set li:active{background:var(--chip)}button{transition:transform .08s}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--hero);z-index:7}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -70,9 +74,10 @@ button{cursor:pointer}
 .sample button{background:none;border:1px solid rgba(230,245,200,.5);color:var(--lime);border-radius:999px;padding:6px 12px;font-size:13px}
 .sample[hidden]{display:none}
 </style>
+<div id="vHome">
 <header class="hero">
  <div class="wrap">
-  <div class="top"><h1 class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="rgy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7d6d0"/><stop offset=".5" stop-color="#e3a598"/><stop offset="1" stop-color="#c47f72"/></linearGradient></defs><rect x="24" y="27" width="52" height="11" rx="5.5" fill="url(#rgy)"/><rect x="24" y="44.5" width="38" height="11" rx="5.5" fill="url(#rgy)" opacity=".85"/><rect x="24" y="62" width="24" height="11" rx="5.5" fill="url(#rgy)" opacity=".7"/><circle cx="70.5" cy="67.5" r="5.5" fill="url(#rgy)"/></svg>MyWorth</h1><button class="ghost" id="dataBtn">백업 · 불러오기</button></div>
+  <div class="top"><h1 class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="rgy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7d6d0"/><stop offset=".5" stop-color="#e3a598"/><stop offset="1" stop-color="#c47f72"/></linearGradient></defs><rect x="24" y="27" width="52" height="11" rx="5.5" fill="url(#rgy)"/><rect x="24" y="44.5" width="38" height="11" rx="5.5" fill="url(#rgy)" opacity=".85"/><rect x="24" y="62" width="24" height="11" rx="5.5" fill="url(#rgy)" opacity=".7"/><circle cx="70.5" cy="67.5" r="5.5" fill="url(#rgy)"/></svg>MyWorth</h1><button class="ghost" id="dataBtn">설정</button></div>
   <p class="lbl">순자산</p>
   <p class="net num" id="net">0<small>원</small></p>
   <p class="short num" id="netShort">&nbsp;</p>
@@ -89,7 +94,7 @@ button{cursor:pointer}
 </header>
 
 <style>
-.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs{position:sticky;top:env(safe-area-inset-top);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 .tabs .wrap{display:flex;gap:8px;overflow-x:auto;padding-block:10px;scrollbar-width:none}
 .tabs .wrap::-webkit-scrollbar{display:none}
 .tab{flex:none;border:0;border-radius:999px;padding:0 16px;min-height:40px;background:var(--chip);font-size:14px;font-weight:600;color:var(--mute)}
@@ -112,7 +117,7 @@ main{padding:18px 0 120px}
 .row:hover{background:var(--chip)}
 .row .t{flex:1}
 .row .t strong{display:block;font-size:15px;font-weight:600;overflow-wrap:anywhere}
-.row .t span{display:block;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.row .t span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
 .row .a{font-weight:600;font-size:15px;text-align:right;white-space:nowrap}
 .cat.debt .row .a{color:var(--debt)}
 .empty{border-top:1px solid var(--line);padding:16px 18px;color:var(--mute);font-size:14px}
@@ -121,6 +126,63 @@ main{padding:18px 0 120px}
 </style>
 <main><div class="wrap grid" id="list"></div></main>
 <button class="fab" id="fab">+ 항목 추가</button>
+</div>
+
+<style>
+main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+.fab{bottom:calc(78px + env(safe-area-inset-bottom))!important}
+.toast{bottom:calc(150px + env(safe-area-inset-bottom))!important}
+.vhead{background:var(--hero);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 22px}
+.vhead h2{margin:0;font:700 28px/1.15 "Inter Tight",Pretendard,sans-serif}
+.vhead p{margin:6px 0 0;color:var(--lime);font-size:14px}
+.vbody{padding-top:18px;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.fm{margin:22px 0 8px;font-size:13px;font-weight:600;color:var(--mute)}
+.fm:first-child{margin-top:0}
+.feed{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.feed li{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+.feed li:first-child{border-top:0}
+.feed .ic{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--chip);color:var(--mute)}
+.feed .ic.in{background:color-mix(in srgb,var(--c2) 18%,transparent);color:var(--c2)}
+.feed .ic.out{background:color-mix(in srgb,var(--coral) 20%,transparent);color:var(--debt)}
+.feed .t{flex:1}.feed .t strong{display:block;font-size:15px;font-weight:600;overflow-wrap:anywhere}.feed .t span{font-size:12px;color:var(--mute)}
+.feed .a{text-align:right;font-weight:600;font-size:15px;white-space:nowrap}.feed .a small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.up2{color:var(--c2)}.dn2{color:var(--debt)}
+.set{list-style:none;margin:0 0 18px;padding:0;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.set li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;min-height:56px;border-top:1px solid var(--line);cursor:pointer;font-size:16px}
+.set li:first-child{border-top:0}.set li span{color:var(--mute);font-size:14px}.set li.warn{color:var(--debt)}
+.ver{text-align:center;color:var(--mute);font-size:12px;margin-top:20px}
+.tbar{position:fixed;left:0;right:0;bottom:0;z-index:9;display:grid;grid-template-columns:repeat(3,1fr);background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.tbar a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;min-height:50px;font-size:11px;font-weight:600;color:var(--mute);text-decoration:none;cursor:pointer}
+.tbar a svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tbar a[aria-current=page]{color:var(--ink)}
+[hidden]{display:none!important}
+</style>
+<div id="vFeed" hidden>
+ <div class="vhead"><div class="wrap"><h2>내역</h2><p id="feedSub">입금·변경·매수 기록을 날짜순으로 모아 봤어요</p></div></div>
+ <div class="wrap vbody" id="feedBody"></div>
+</div>
+<div id="vSet" hidden>
+ <div class="vhead"><div class="wrap"><h2>설정</h2><p>백업과 업데이트</p></div></div>
+ <div class="wrap vbody">
+  <p class="fm">백업</p>
+  <ul class="set">
+   <li id="sJson">JSON으로 백업하기 <span>›</span></li>
+   <li id="sCsv">CSV로 내보내기 <span>엑셀용 ›</span></li>
+   <li id="sImport">백업 불러오기 <span>›</span></li>
+  </ul>
+  <p class="fm">앱</p>
+  <ul class="set">
+   <li id="sUpdate">최신 버전으로 업데이트 <span>›</span></li>
+   <li id="sClear" class="warn">모든 데이터 지우기</li>
+  </ul>
+  <p class="ver">MyWorth 1.4 · 데이터는 이 기기에만 저장돼요</p>
+ </div>
+</div>
+<nav class="tbar" aria-label="메뉴">
+ <a data-v="vHome" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>홈</a>
+ <a data-v="vFeed"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>내역</a>
+ <a data-v="vSet"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>설정</a>
+</nav>
 
 <style>
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -553,6 +615,46 @@ $('dInv').addEventListener('click',e=>{
  updateInv(it,it.inv.filter((_,i)=>i!==+b.dataset.vi));toast('기록을 지웠어요');
 });
 $('reloadBtn').onclick=()=>{saveLocal();try{const u=new URL(location.href);u.searchParams.set('v',Date.now());location.replace(u.toString())}catch(_){location.reload()}};
+
+/* ---------- app shell: tabs, feed, settings ---------- */
+let curView='vHome';
+function go(v){
+ curView=v;['vHome','vFeed','vSet'].forEach(id=>$(id).hidden=id!==v);
+ document.querySelectorAll('.tbar a').forEach(a=>a.dataset.v===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ if(v==='vFeed')renderFeed();scrollTo(0,0);
+}
+document.querySelector('.tbar').addEventListener('click',e=>{const a=e.target.closest('[data-v]');if(a)go(a.dataset.v)});
+$('dataBtn').onclick=()=>go('vSet');
+function renderFeed(){
+ const ev=[];
+ items.forEach(it=>{
+  const nm=it.name||it.inst||'(이름 없음)',debt=it.cat==='debt';
+  const h=it.hist.slice().sort((a,b)=>a.t-b.t);
+  h.forEach((x,i)=>{if(!i&&h.length<2)return;const d=i?x.amt-h[i-1].amt:null;ev.push({t:x.t,nm,lab:i?'잔액 변경':'처음 기록',amt:x.amt,d,k:d===null?'':(d>=0!==debt?'in':'out'),ic:'잔액'})});
+  payEntries(it.pay).filter(e=>!e.next).forEach(e=>ev.push({t:e.t,nm,lab:'정기 입금',amt:null,d:e.amt,k:'in',ic:'입금'}));
+  it.inv.forEach(v=>ev.push({t:v.t,nm,lab:v.note||'매수',amt:null,d:-v.amt,k:'out',ic:'매수',raw:v.amt}));
+ });
+ ev.sort((a,b)=>b.t-a.t);
+ $('feedSub').textContent=ev.length?`기록 ${ev.length}건 · 입금·잔액 변경·매수를 날짜순으로 모았어요`:'아직 기록이 없어요';
+ if(!ev.length){$('feedBody').innerHTML='<p class="phint">항목에서 날짜별 기록, 정기 입금, 매수 기록을 추가하면 여기에 모여요.</p>';return}
+ let html='',cur='';
+ ev.slice(0,400).forEach(e=>{
+  const dt=new Date(e.t),m=dt.getFullYear()+'년 '+(dt.getMonth()+1)+'월';
+  if(m!==cur){if(cur)html+='</ul>';html+=`<p class="fm">${m}</p><ul class="feed num">`;cur=m}
+  const right=e.ic==='매수'?`<b>${won(e.raw)}</b><small>투자</small>`:e.ic==='입금'?`<b class="up2">+${won(e.d)}</b><small>입금</small>`:`<b>${won(e.amt)}</b>${e.d!==null?`<small class="${e.d>=0?'up2':'dn2'}">${e.d>=0?'+':'-'}${won(Math.abs(e.d))}</small>`:'<small>잔액</small>'}`;
+  html+=`<li><div class="ic ${e.k}">${e.ic}</div><div class="t"><strong>${esc(e.nm)}</strong><span>${dt.getMonth()+1}월 ${dt.getDate()}일 · ${esc(e.lab)}</span></div><div class="a">${right}</div></li>`;
+ });
+ $('feedBody').innerHTML=html+'</ul>';
+}
+$('sJson').onclick=()=>{show('dataScrim');exportFile('json')};
+$('sCsv').onclick=()=>{show('dataScrim');exportFile('csv')};
+$('sImport').onclick=()=>{$('importBox').hidden=true;$('dumpBox').hidden=true;show('dataScrim');$('file').click()};
+$('sUpdate').onclick=()=>$('reloadBtn').click();
+let clrArm=false;
+$('sClear').onclick=()=>{
+ if(!clrArm){clrArm=true;$('sClear').textContent='한 번 더 누르면 모두 지워져요 (백업 먼저!)';setTimeout(()=>{clrArm=false;$('sClear').textContent='모든 데이터 지우기'},4000);return}
+ clrArm=false;const old=items;items=[];isSample=false;saveLocal();old.forEach(o=>remoteDel(o.id));render();$('sClear').textContent='모든 데이터 지우기';toast('모두 지웠어요');go('vHome');
+};
 
 /* ---------- swipe down to close ---------- */
 document.querySelectorAll('.scrim').forEach(sc=>{const sh=sc.querySelector('.sheet');let y0=null,dy=0;
